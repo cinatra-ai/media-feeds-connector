@@ -26,6 +26,18 @@ const TOOL_META: Record<string, { description: string; inputSchema: z.ZodTypeAny
   },
 };
 
+// cinatra#4515: a registration states whether its tool acts outward on a
+// person's behalf. Both tools of this connector state `outward: "none"`: they
+// only read, a YouTube channel's uploads through the YouTube Data API and a
+// podcast's episodes from its public feed, and they write nothing, there or
+// here. The statement lets the host tell "does not act outward" from "nothing
+// stated". It is a statement, not a permission: the host still decides the
+// tool by its own rules. A host older than SDK ABI 2.9.0 cannot read the value
+// and holds the tool during an agent run. Spread from a constant so an SDK
+// config type without the field still accepts it.
+const NO_OUTWARD_TOOL_NAMES = new Set(["media_feed_youtube_list", "media_feed_podcast_list"]);
+const NO_OUTWARD = { outward: "none" as const };
+
 export function registerMediaFeedsPrimitives(server: ExtensionMcpToolServer) {
   const handlers = createMediaFeedsPrimitiveHandlers();
   for (const [name, handler] of Object.entries(handlers)) {
@@ -36,6 +48,7 @@ export function registerMediaFeedsPrimitives(server: ExtensionMcpToolServer) {
         title: name,
         description: meta.description,
         inputSchema: meta.inputSchema,
+        ...(NO_OUTWARD_TOOL_NAMES.has(name) ? NO_OUTWARD : {}),
       },
       async (input: unknown): Promise<ExtensionMcpToolResult> => {
         const result = await handler({
